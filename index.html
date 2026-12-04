@@ -456,10 +456,10 @@ body.no-anim .cdo-ring #cdo-arc, body.no-anim .cd-ring .arc { transition: none; 
 <div id="overlay"></div>
 <div id="hello"></div>
 
-<script src="seed-abc.js?v=202612041200"></script>
-<script src="lib.js?v=202612041200"></script>
-<script src="ai.js?v=202612041200"></script>
-<script src="coach.js?v=202612041200"></script>
+<script src="seed-abc.js?v=202612041300"></script>
+<script src="lib.js?v=202612041300"></script>
+<script src="ai.js?v=202612041300"></script>
+<script src="coach.js?v=202612041300"></script>
 <script>
 "use strict";
 /* ---------- the program (from the user's imported or generated plan) ---------- */
@@ -645,7 +645,7 @@ const rKg = (kg, p) => kg == null || !(+kg > 0) ? kg : kg * p >= 10 ? Math.round
    Settimana 1 pesante: carico di riferimento e progressione doppia sul range dell'onda. Settimane 2-4: carico in % e più ripetizioni, fuori dai progressi come il rientro. */
 function onda(it) { const o = window.APP && APP.onde, t = localISO();
   if (!o || t < o.dal || rientro() || it.unit === "none" || it.unit === "zavorra" || !o.es.includes(it.name) || exName(it) !== it.name) return null;
-  const w = Math.floor((new Date(t) - new Date(o.dal)) / 864e5 / 7) % o.sett.length, [min, max, pct] = o.sett[w]; return { w, n: o.sett.length, min, max, pct }; }
+  const w = Math.floor((new Date(t) - new Date(o.dal)) / 864e5 / 7) % o.sett.length, [min, max, pct, rec = 0] = o.sett[w]; return { w, n: o.sett.length, min, max, pct, rec }; }
 function plan(it) { const r = plan0(it), ph = rientro(), on = onda(it);
   if (on) return on.w ? { ...r, kg: rKg(r.kg, on.pct), up: false, ready: false, onda: on } : { ...r, onda: on };
   if (!ph || it.unit === "none" || it.unit === "zavorra") return r;
@@ -696,7 +696,7 @@ function draftSets(it, d) {
   const reps = uq ? Array.from({ length: x.sets }, (_, i) => ls && ls.length ? cl(ls[i] ?? ls[0]) : x.min) : null;
   return targetSets(x, { kg1, reps }).map(s => ({ kg: s.kg, reps: s.reps, done: false, ...(uq && !s.w && !s.dr ? {} : { t: [s.kg, s.reps] }), ...(s.w ? { w: 1 } : {}), ...(s.dr ? { dr: 1 } : {}) }));
 }
-const itOf = (it0, d) => { const o = d && d.sch && d.sch[it0.id], ph = rientro(), on = onda(it0), it = on ? { ...it0, min: on.min, max: on.max, r0: it0.min + "-" + it0.max } : it0; if (!o) return ph && ph.taglio && it.sets >= 3 ? { ...it, sets: it.sets - 1 } : it; const x = { ...it, ...o }; if (o.schema) x.sets = o.schema.tipo === "5x5" ? 5 : +o.schema.serie || it.sets; return x; };
+const itOf = (it0, d) => { const o = d && d.sch && d.sch[it0.id], ph = rientro(), on = onda(it0), it = on ? { ...it0, min: on.min, max: on.max, r0: it0.min + "-" + it0.max, rest: Math.max(60, it0.rest + on.rec) } : it0; if (!o) return ph && ph.taglio && it.sets >= 3 ? { ...it, sets: it.sets - 1 } : it; const x = { ...it, ...o }; if (o.schema) x.sets = o.schema.tipo === "5x5" ? 5 : +o.schema.serie || it.sets; return x; };
 function firstOpen(day, d) {
   const L = flowOrder(P[day].items);
   for (const it of L) { const i = d.sets[it.id].findIndex(s => !s.done); if (i >= 0) return { id: it.id, i }; }
@@ -1270,10 +1270,13 @@ function migraIpertrofia() {
   if (i >= 0) C.esercizi[i] = { ...C.esercizi[i], nome: "Seated Leg Curl", min: 10, max: 15, kg: 58, last: null, tecnica: "Bacino fermo, busto in avanti per allungare i femorali, ritorno controllato.", note: "Da seduto i femorali crescono di più. Puoi farlo a una gamba per variare.", lib: "seated-leg-curl", demo: "Seated_Leg_Curl" };
   i = ex(B, "Alzate laterali al cavo basso"); if (i >= 0) B.esercizi[i].serie = 4;
   if (C && ex(C, "Curl su panca inclinata (manubri)") < 0) { const j = ex(C, "Addominali alla sbarra");
-    C.esercizi.splice(j >= 0 ? j : C.esercizi.length, 0, { nome: "Curl su panca inclinata (manubri)", serie: 3, min: 10, max: 15, kg: null, recupero: 75, tecnica: "Panca a 45-60°, braccia dietro il busto, gomiti fermi: parti dal bicipite allungato, niente slancio.", note: "Volume in più per i bicipiti.", corpo_libero: false, unit: "kg/manubrio", muscolo: "Bicipiti", last: null, warm: false, lib: "curl-macchina", demo: "Incline_Dumbbell_Curl" }); }
+    C.esercizi.splice(j >= 0 ? j : C.esercizi.length, 0, { nome: "Curl su panca inclinata (manubri)", serie: 2, min: 10, max: 15, kg: null, recupero: 75, tecnica: "Panca a 45-60°, braccia dietro il busto, gomiti fermi: parti dal bicipite allungato, niente slancio.", note: "Volume in più per i bicipiti.", corpo_libero: false, unit: "kg/manubrio", muscolo: "Bicipiti", last: null, warm: false, lib: "curl-macchina", demo: "Incline_Dumbbell_Curl" }); }
   t.ipertrofia1 = true; persistDoc("training", t);
 }
-function applyAll() { try { migraCardio(); } catch (e) { console.warn("migrazione cardio", e); } try { migraIpertrofia(); } catch (e) { console.warn("migrazione ipertrofia", e); } setTraining(S.training); syncPlan(); }
+/* ritocco durata (04/12/2026): curl su panca inclinata a 2 serie, per chi aveva già le 3 */
+function migraIpertrofia2() { const t = S.training, C = t && Array.isArray(t.sedute) && t.sedute.find(x => x.nome === "Seduta C"); if (!C || t.ipertrofia2) return;
+  const e = C.esercizi.find(x => x.nome === "Curl su panca inclinata (manubri)"); if (e && e.serie === 3) e.serie = 2; t.ipertrofia2 = true; persistDoc("training", t); }
+function applyAll() { try { migraCardio(); } catch (e) { console.warn("migrazione cardio", e); } try { migraIpertrofia(); migraIpertrofia2(); } catch (e) { console.warn("migrazione ipertrofia", e); } setTraining(S.training); syncPlan(); }
 async function obClaude(kind, src) {
   const o = S.ob; o.busy = kind; o.err = null; render();
   try {
@@ -1737,8 +1740,8 @@ render();
   render();
 })();
 </script>
-<script src="exdb.js?v=202612041200"></script>
-<script src="ux.js?v=202612041200"></script>
-<script src="hub.js?v=202612041200"></script><script src="board.js?v=202612041200"></script><script src="timer.js?v=202612041200"></script><script src="nutri.js?v=202612041200"></script><script src="photos.js?v=202612041200"></script><script src="coachui.js?v=202612041200"></script><script src="settings.js?v=202612041200"></script><script src="aikey.js?v=202612041200"></script><script src="tour.js?v=202612041200"></script><script src="gesture.js?v=202612041200"></script><script src="ds.js?v=202612041200"></script><script src="v3.js?v=202612041200"></script><script src="quiz.js?v=202612041200"></script><script src="cibo-base.js?v=202612041200"></script><script src="alimenti.js?v=202612041200"></script><script src="giorni.js?v=202612041200"></script><script src="sec-oggi.js?v=202612041200"></script><script src="sec-palestra.js?v=202612041200"></script><script src="seduta.js?v=202612041200"></script><script src="piatti.js?v=202612041200"></script><script src="sec-cibo.js?v=202612041200"></script><script src="storico.js?v=202612041200"></script><script src="report.js?v=202612041200"></script><script src="sec-progressi.js?v=202612041200"></script>
+<script src="exdb.js?v=202612041300"></script>
+<script src="ux.js?v=202612041300"></script>
+<script src="hub.js?v=202612041300"></script><script src="board.js?v=202612041300"></script><script src="timer.js?v=202612041300"></script><script src="nutri.js?v=202612041300"></script><script src="photos.js?v=202612041300"></script><script src="coachui.js?v=202612041300"></script><script src="settings.js?v=202612041300"></script><script src="aikey.js?v=202612041300"></script><script src="tour.js?v=202612041300"></script><script src="gesture.js?v=202612041300"></script><script src="ds.js?v=202612041300"></script><script src="v3.js?v=202612041300"></script><script src="quiz.js?v=202612041300"></script><script src="cibo-base.js?v=202612041300"></script><script src="alimenti.js?v=202612041300"></script><script src="giorni.js?v=202612041300"></script><script src="sec-oggi.js?v=202612041300"></script><script src="sec-palestra.js?v=202612041300"></script><script src="seduta.js?v=202612041300"></script><script src="piatti.js?v=202612041300"></script><script src="sec-cibo.js?v=202612041300"></script><script src="storico.js?v=202612041300"></script><script src="report.js?v=202612041300"></script><script src="sec-progressi.js?v=202612041300"></script>
 
 </body></html>

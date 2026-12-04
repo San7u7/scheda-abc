@@ -66,7 +66,7 @@
     const all = items.flatMap(x => d.sets[x.id]), allDone = all.every(x => x.done);
 
     const setLab = s.w ? `Riscaldamento ${sets.filter(x => x.w).indexOf(s) + 1} di ${nw}` : s.dr ? "Serie con meno peso, senza pausa" : `${k ? "Giro" : "Serie"} ${wi + 1} di ${work.length}`;
-    const restLab = k ? `riposo ${minWords(it.rest)}` : `recupero ${mmss(it.rest)}`;
+    const restLab = k ? `riposo ${minWords(it.rest)}` : `recupero ${mmss(X.rest)}`;
     const up = pl.up && !k && !s.w;
 
     /* card del carico: cosa hai fatto l'ultima volta e cosa provare oggi (senza carico nuovo: lo dice l'etichetta) */
