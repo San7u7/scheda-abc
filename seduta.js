@@ -79,6 +79,7 @@
       why = `Oggi: <b>${tgt} ${tmp ? "secondi" : "ripetizioni"}${b.kg != null && !none ? " con " + fmt(b.kg) + " kg" : ""}</b>. ${b.from === "scheda" ? "Dalla scheda" : "L'ultima volta"} ${b.lastSets.slice(0, it.sets).join(", ")}.`; // obiettivo prima (revisione copy 30/10)
     } else if (!up) why = `Prima volta: scegli un carico con cui fai ${it.min === it.max ? it.min : it.min + "–" + it.max} ${tmp ? "secondi" : "ripetizioni"} pulite.`;
     if (pl.rientro && !k) why = `Settimana di rientro: <b>${fmt(pl.kg)} kg</b>, il ${Math.round(pl.rientro.pct * 100)}% del solito. Lascia 3 ripetizioni di margine, niente cedimento.`;
+    if (pl.onda && !k) why = pl.onda.w ? `Settimana ${pl.onda.w + 1} di ${pl.onda.n}: <b>${X.min}–${X.max} ripetizioni con ${fmt(pl.kg)} kg</b>, il ${Math.round(pl.onda.pct * 100)}% del carico pesante. Arriva a 1–2 ripetizioni dal cedimento.` : `Settimana 1 di ${pl.onda.n}, la pesante: <b>${X.min}–${X.max} ripetizioni</b>${b.kg != null ? ` con ${fmt(b.kg)} kg` : ""}. Se le chiudi tutte a ${X.max}, alza il carico.`;
     if (it.warm && !X.risc && i === 0 && !s.done && !k && !tmp) why += `${why ? " " : ""}Prima fai 1 serie leggera: metà del carico, 6–8 ripetizioni.`;
     if (sub) why += `${why ? " " : ""}Al posto di ${esc(short(it.name))}.`;
 

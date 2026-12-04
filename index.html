@@ -456,10 +456,10 @@ body.no-anim .cdo-ring #cdo-arc, body.no-anim .cd-ring .arc { transition: none; 
 <div id="overlay"></div>
 <div id="hello"></div>
 
-<script src="seed-abc.js?v=202611111200"></script>
-<script src="lib.js?v=202611111200"></script>
-<script src="ai.js?v=202611111200"></script>
-<script src="coach.js?v=202611111200"></script>
+<script src="seed-abc.js?v=202612041200"></script>
+<script src="lib.js?v=202612041200"></script>
+<script src="ai.js?v=202612041200"></script>
+<script src="coach.js?v=202612041200"></script>
 <script>
 "use strict";
 /* ---------- the program (from the user's imported or generated plan) ---------- */
@@ -626,7 +626,7 @@ if (!["oggi","allenamento","progressi","piano"].includes(S.tab)) S.tab = "oggi";
 /* ---------- program logic ---------- */
 function curSub(it) { const d = S.drafts[it.day || it.id[0]]; return (d && d.subs && d.subs[it.id]) || S.state.subs[it.id] || null; }
 function exName(it) { const s = curSub(it); return s ? s.nome : it.name; }
-const exKey = it => `${exName(it)}|${it.min}-${it.max}`;
+const exKey = it => `${exName(it)}|${it.r0 || it.min + "-" + it.max}`; // r0: range della scheda quando l'onda lo cambia per la settimana
 function baseline(it) {
   const name = exName(it), st = S.state.ex[exKey(it)] || S.state.ex[name];
   if (st) return st;
@@ -641,7 +641,14 @@ function withNew(r, st) { if (st && st.upAt && st.upFrom != null && Date.now() -
    Scala solo i carichi proposti (e, con taglio, toglie 1 serie da 3+); la scheda non cambia e finish() non tocca i progressi. */
 function rientro() { const t = localISO(); return ((window.APP && APP.rientro) || []).find(r => t >= r.dal && t <= r.al) || null; }
 const rKg = (kg, p) => kg == null || !(+kg > 0) ? kg : kg * p >= 10 ? Math.round(kg * p / 2.5) * 2.5 : Math.round(kg * p * 2) / 2;
-function plan(it) { const r = plan0(it), ph = rientro(); if (!ph || it.unit === "none" || it.unit === "zavorra") return r;
+/* onde inverse (04/12/2026, scelta Giovanni): APP.onde = {dal, sett: [[min, max, pct]], es: [nomi]} in seed-abc.js. Ciclo di 4 settimane dal lunedì «dal».
+   Settimana 1 pesante: carico di riferimento e progressione doppia sul range dell'onda. Settimane 2-4: carico in % e più ripetizioni, fuori dai progressi come il rientro. */
+function onda(it) { const o = window.APP && APP.onde, t = localISO();
+  if (!o || t < o.dal || rientro() || it.unit === "none" || it.unit === "zavorra" || !o.es.includes(it.name) || exName(it) !== it.name) return null;
+  const w = Math.floor((new Date(t) - new Date(o.dal)) / 864e5 / 7) % o.sett.length, [min, max, pct] = o.sett[w]; return { w, n: o.sett.length, min, max, pct }; }
+function plan(it) { const r = plan0(it), ph = rientro(), on = onda(it);
+  if (on) return on.w ? { ...r, kg: rKg(r.kg, on.pct), up: false, ready: false, onda: on } : { ...r, onda: on };
+  if (!ph || it.unit === "none" || it.unit === "zavorra") return r;
   return { ...r, kg: rKg(r.kg, ph.pct), up: false, ready: false, rientro: ph }; }
 function plan0(it) {
   if (tipoOf(it) !== "uguali" && exName(it) === it.name) { // schemi: si parte da kg1; dopo una seduta con lo schema, +salto se tutte le serie di lavoro hanno fatto le ripetizioni previste
@@ -685,10 +692,11 @@ function draftSets(it, d) {
   const x = itOf(it, d), td = d && d.sch && d.sch[it.id] && d.sch[it.id].schema;
   const pl = plan(x), ls = pl.b.lastSets, uq = tipoOf(x) === "uguali";
   const kg1 = x.unit === "none" ? null : td && td.kg1 != null ? +td.kg1 : pl.kg;
-  const reps = uq ? Array.from({ length: x.sets }, (_, i) => ls && ls.length ? (ls[i] ?? ls[0]) : x.min) : null;
+  const cl = r => x.r0 ? Math.min(x.max, Math.max(x.min, r)) : r; // onda: le ripetizioni proposte stanno nel range della settimana
+  const reps = uq ? Array.from({ length: x.sets }, (_, i) => ls && ls.length ? cl(ls[i] ?? ls[0]) : x.min) : null;
   return targetSets(x, { kg1, reps }).map(s => ({ kg: s.kg, reps: s.reps, done: false, ...(uq && !s.w && !s.dr ? {} : { t: [s.kg, s.reps] }), ...(s.w ? { w: 1 } : {}), ...(s.dr ? { dr: 1 } : {}) }));
 }
-const itOf = (it, d) => { const o = d && d.sch && d.sch[it.id], ph = rientro(); if (!o) return ph && ph.taglio && it.sets >= 3 ? { ...it, sets: it.sets - 1 } : it; const x = { ...it, ...o }; if (o.schema) x.sets = o.schema.tipo === "5x5" ? 5 : +o.schema.serie || it.sets; return x; };
+const itOf = (it0, d) => { const o = d && d.sch && d.sch[it0.id], ph = rientro(), on = onda(it0), it = on ? { ...it0, min: on.min, max: on.max, r0: it0.min + "-" + it0.max } : it0; if (!o) return ph && ph.taglio && it.sets >= 3 ? { ...it, sets: it.sets - 1 } : it; const x = { ...it, ...o }; if (o.schema) x.sets = o.schema.tipo === "5x5" ? 5 : +o.schema.serie || it.sets; return x; };
 function firstOpen(day, d) {
   const L = flowOrder(P[day].items);
   for (const it of L) { const i = d.sets[it.id].findIndex(s => !s.done); if (i >= 0) return { id: it.id, i }; }
@@ -1251,7 +1259,21 @@ function persistDoc(name, data) {
   if (S.db) S.db.doc(S.base + "/" + name).set({ kind: name, ...JSON.parse(JSON.stringify(data)) }).catch(() => syncMsg("Salvato solo su questo dispositivo"));
 }
 function calcDiet(pr) { const t = computeTargets(pr); return { fonte: "calcolato", kcal: t.kcal, p: t.p, c: t.c, f: t.f, acqua_l: null, integratori: [], regole: [], giorni: {}, notes: t.notes }; }
-function applyAll() { try { migraCardio(); } catch (e) { console.warn("migrazione cardio", e); } setTraining(S.training); syncPlan(); }
+/* scheda ipertrofia (04/12/2026, scelte Giovanni): una volta sola, anche sulla scheda già salvata nel telefono. Cerca per nome: se non trova, salta. */
+function migraIpertrofia() {
+  const t = S.training; if (!t || !Array.isArray(t.sedute) || t.ipertrofia1) return;
+  const sd = n => t.sedute.find(x => x.nome === n), ex = (s, n) => s ? s.esercizi.findIndex(e => e.nome === n) : -1;
+  const A = sd("Seduta A"), B = sd("Seduta B"), C = sd("Seduta C");
+  let i = ex(A, "Tricipiti all'Ercolina");
+  if (i >= 0) A.esercizi[i] = { ...A.esercizi[i], nome: "Estensioni sopra la testa al cavo (tricipiti)", kg: null, last: null, tecnica: "Gomiti fermi vicino alla testa, scendi finché senti lo stiramento dietro il braccio, risali senza slancio.", note: "Al posto del pushdown: sopra la testa il tricipite cresce di più. Se il gomito dà fastidio torna al pushdown.", demo: "Cable_Rope_Overhead_Triceps_Extension" };
+  i = ex(C, "Leg Curl sdraiato / in piedi");
+  if (i >= 0) C.esercizi[i] = { ...C.esercizi[i], nome: "Seated Leg Curl", min: 10, max: 15, kg: 58, last: null, tecnica: "Bacino fermo, busto in avanti per allungare i femorali, ritorno controllato.", note: "Da seduto i femorali crescono di più. Puoi farlo a una gamba per variare.", lib: "seated-leg-curl", demo: "Seated_Leg_Curl" };
+  i = ex(B, "Alzate laterali al cavo basso"); if (i >= 0) B.esercizi[i].serie = 4;
+  if (C && ex(C, "Curl su panca inclinata (manubri)") < 0) { const j = ex(C, "Addominali alla sbarra");
+    C.esercizi.splice(j >= 0 ? j : C.esercizi.length, 0, { nome: "Curl su panca inclinata (manubri)", serie: 3, min: 10, max: 15, kg: null, recupero: 75, tecnica: "Panca a 45-60°, braccia dietro il busto, gomiti fermi: parti dal bicipite allungato, niente slancio.", note: "Volume in più per i bicipiti.", corpo_libero: false, unit: "kg/manubrio", muscolo: "Bicipiti", last: null, warm: false, lib: "curl-macchina", demo: "Incline_Dumbbell_Curl" }); }
+  t.ipertrofia1 = true; persistDoc("training", t);
+}
+function applyAll() { try { migraCardio(); } catch (e) { console.warn("migrazione cardio", e); } try { migraIpertrofia(); } catch (e) { console.warn("migrazione ipertrofia", e); } setTraining(S.training); syncPlan(); }
 async function obClaude(kind, src) {
   const o = S.ob; o.busy = kind; o.err = null; render();
   try {
@@ -1430,7 +1452,7 @@ async function finish(meta) {
     const done = raw.map(s => ({ kg: kgOf(s), reps: +s.reps || 0, ...(s.dr ? { dr: 1 } : {}) }));
     if (!done.length) continue;
     const name = exName(it); items.push({ id: it.id, name, sets: done });
-    if (rientro()) continue; // rientro: la seduta va nello storico, i carichi di riferimento restano quelli di prima
+    const on = onda(it); if (rientro() || (on && on.w)) continue; // onda settimane 2-4 e rientro: la seduta va nello storico, i carichi di riferimento restano quelli di prima
     const wk = raw.filter(s => !s.dr), kgs = wk.map(kgOf).filter(x => x != null);
     const key = exKey(it), old = S.state.ex[key];
     if (tipoOf(X) !== "uguali" && !(d.sch && d.sch[it.id]) && name === it.name) { // schema della scheda: ricorda kg1, ripetizioni fatte e previste
@@ -1439,7 +1461,7 @@ async function finish(meta) {
       S.state.ex[key] = { kg: kgs.length ? Math.max(...kgs) : null, kg1, tipo: X.schema.tipo, lastSets: wk.map(s => +s.reps || 0), tgt: tg, date: localISO(), at: new Date().toISOString(), closedLast: closed ? localISO() : null, ...keepUp(old) };
       ups.push({ it, key, name: short(name), closed, prev: !!(old && old.closedLast), from: kg1, f: "kg1" });
     } else if (tipoOf(X) === "uguali" && wk.length) {
-      const closed = wk.length >= it.sets && wk.every(s => +s.reps >= it.max), kg = it.unit === "none" || !kgs.length ? null : Math.max(...kgs);
+      const closed = wk.length >= it.sets && wk.every(s => +s.reps >= (on ? on.max : it.max)), kg = it.unit === "none" || !kgs.length ? null : Math.max(...kgs);
       S.state.ex[key] = { kg, lastSets: wk.map(s => +s.reps || 0), date: localISO(), closedLast: closed ? localISO() : null, ...keepUp(old) };
       ups.push({ it, key, name: short(name), closed, prev: !!(old && old.closedLast), from: kg, f: "kg" });
     }
@@ -1715,8 +1737,8 @@ render();
   render();
 })();
 </script>
-<script src="exdb.js?v=202611111200"></script>
-<script src="ux.js?v=202611111200"></script>
-<script src="hub.js?v=202611111200"></script><script src="board.js?v=202611111200"></script><script src="timer.js?v=202611111200"></script><script src="nutri.js?v=202611111200"></script><script src="photos.js?v=202611111200"></script><script src="coachui.js?v=202611111200"></script><script src="settings.js?v=202611111200"></script><script src="aikey.js?v=202611111200"></script><script src="tour.js?v=202611111200"></script><script src="gesture.js?v=202611111200"></script><script src="ds.js?v=202611111200"></script><script src="v3.js?v=202611111200"></script><script src="quiz.js?v=202611111200"></script><script src="cibo-base.js?v=202611111200"></script><script src="alimenti.js?v=202611111200"></script><script src="giorni.js?v=202611111200"></script><script src="sec-oggi.js?v=202611111200"></script><script src="sec-palestra.js?v=202611111200"></script><script src="seduta.js?v=202611111200"></script><script src="piatti.js?v=202611111200"></script><script src="sec-cibo.js?v=202611111200"></script><script src="storico.js?v=202611111200"></script><script src="report.js?v=202611111200"></script><script src="sec-progressi.js?v=202611111200"></script>
+<script src="exdb.js?v=202612041200"></script>
+<script src="ux.js?v=202612041200"></script>
+<script src="hub.js?v=202612041200"></script><script src="board.js?v=202612041200"></script><script src="timer.js?v=202612041200"></script><script src="nutri.js?v=202612041200"></script><script src="photos.js?v=202612041200"></script><script src="coachui.js?v=202612041200"></script><script src="settings.js?v=202612041200"></script><script src="aikey.js?v=202612041200"></script><script src="tour.js?v=202612041200"></script><script src="gesture.js?v=202612041200"></script><script src="ds.js?v=202612041200"></script><script src="v3.js?v=202612041200"></script><script src="quiz.js?v=202612041200"></script><script src="cibo-base.js?v=202612041200"></script><script src="alimenti.js?v=202612041200"></script><script src="giorni.js?v=202612041200"></script><script src="sec-oggi.js?v=202612041200"></script><script src="sec-palestra.js?v=202612041200"></script><script src="seduta.js?v=202612041200"></script><script src="piatti.js?v=202612041200"></script><script src="sec-cibo.js?v=202612041200"></script><script src="storico.js?v=202612041200"></script><script src="report.js?v=202612041200"></script><script src="sec-progressi.js?v=202612041200"></script>
 
 </body></html>
