@@ -456,10 +456,10 @@ body.no-anim .cdo-ring #cdo-arc, body.no-anim .cd-ring .arc { transition: none; 
 <div id="overlay"></div>
 <div id="hello"></div>
 
-<script src="seed-abc.js?v=202612041300"></script>
-<script src="lib.js?v=202612041300"></script>
-<script src="ai.js?v=202612041300"></script>
-<script src="coach.js?v=202612041300"></script>
+<script src="seed-abc.js?v=202612282345"></script>
+<script src="lib.js?v=202612282345"></script>
+<script src="ai.js?v=202612282345"></script>
+<script src="coach.js?v=202612282345"></script>
 <script>
 "use strict";
 /* ---------- the program (from the user's imported or generated plan) ---------- */
@@ -549,7 +549,7 @@ const r05 = x => Math.round(x * 2) / 2;
 function targetSets(it, o = {}) {
   const sc = it.schema || {}, tipo = tipoOf(it), noKg = it.unit === "none", salto = +it.salto || stepFor(it);
   const kg1raw = noKg ? null : o.kg1 !== undefined ? o.kg1 : sc.kg1 != null ? +sc.kg1 : it.kg;
-  const kg1 = kg1raw == null || kg1raw === "" || isNaN(+kg1raw) ? null : +kg1raw, K = x => kg1 == null ? null : r05(x);
+  const kg1 = kg1raw == null || kg1raw === "" || isNaN(+kg1raw) ? null : +kg1raw, K = x => kg1 == null ? null : ciclo() && x >= 10 ? Math.round(x / 2.5) * 2.5 : r05(x);
   const n = tipo === "5x5" ? 5 : Math.max(1, +sc.serie || it.sets || 3), r1 = tipo === "5x5" ? 5 : Math.max(1, +sc.reps1 || it.min || 8), W = [];
   for (let i = 0; i < n; i++) {
     let kg = kg1, reps = r1;
@@ -564,8 +564,8 @@ function targetSets(it, o = {}) {
   out.push(...W);
   const last = W[W.length - 1];
   if (last.kg > 0) {
-    if (tipo === "scalare") { const a = r05(last.kg * .75), b = r05(a * .75); out.push({ kg: a, reps: last.reps, dr: true }, { kg: b, reps: last.reps, dr: true }); }
-    else if (sc.calo) out.push({ kg: r05(last.kg * .75), reps: last.reps, dr: true });
+    if (tipo === "scalare") { const a = K(last.kg * .75), b = K(a * .75); out.push({ kg: a, reps: last.reps, dr: true }, { kg: b, reps: last.reps, dr: true }); }
+    else if (sc.calo) out.push({ kg: K(last.kg * .75), reps: last.reps, dr: true });
   }
   return out;
 }
@@ -644,9 +644,23 @@ const rKg = (kg, p) => kg == null || !(+kg > 0) ? kg : kg * p >= 10 ? Math.round
 /* onde inverse (04/12/2026, scelta Giovanni): APP.onde = {dal, sett: [[min, max, pct]], es: [nomi]} in seed-abc.js. Ciclo di 4 settimane dal lunedì «dal».
    Settimana 1 pesante: carico di riferimento e progressione doppia sul range dell'onda. Settimane 2-4: carico in % e più ripetizioni, fuori dai progressi come il rientro. */
 function onda(it) { const o = window.APP && APP.onde, t = localISO();
-  if (!o || t < o.dal || rientro() || it.unit === "none" || it.unit === "zavorra" || !o.es.includes(it.name) || exName(it) !== it.name) return null;
+  if (!o || t < o.dal || (o.al && t > o.al) || rientro() || it.unit === "none" || it.unit === "zavorra" || !o.es.includes(it.name) || exName(it) !== it.name) return null;
   const w = Math.floor((new Date(t) - new Date(o.dal)) / 864e5 / 7) % o.sett.length, [min, max, pct, rec = 0] = o.sett[w]; return { w, n: o.sett.length, min, max, pct, rec }; }
-function plan(it) { const r = plan0(it), ph = rientro(), on = onda(it);
+/* ciclo di ipertrofia (28/12/2026, scelta Giovanni): APP.ciclo = {dal, sett: [{nome, rir, calo, scarico}], calo: [nomi]} in seed-abc.js. Riparte da solo dopo l'ultima settimana.
+   La settimana decide margine, calo sull'ultima serie e scarico; carichi e ripetizioni nascono dalle serie registrate. */
+function ciclo() { const c = window.APP && APP.ciclo, t = localISO(); if (!c || t < c.dal || rientro()) return null;
+  const w = Math.floor(Math.round((new Date(t) - new Date(c.dal)) / 864e5) / 7), i = w % c.sett.length; return { ...c.sett[i], i, n: c.sett.length, giro: Math.floor(w / c.sett.length) + 1 }; }
+function cicloIt(it) { const cy = ciclo(); if (!cy || isCardio(it)) return it;
+  if (cy.scarico) { const n = Math.max(1, Math.ceil(it.sets / 2)); return { ...it, sets: n, schema: it.schema ? { ...it.schema, serie: n, calo: false } : null }; }
+  return cy.calo && APP.ciclo.calo.includes(it.name) && exName(it) === it.name ? { ...it, schema: { ...(it.schema || { tipo: "uguali" }), calo: true } } : it; }
+const cicloRir = (it, cy) => it.mus === "Collo" ? 3 : cy.iso != null && APP.ciclo.calo.includes(it.name) ? cy.iso : cy.rir;
+function plan(it) { const r = plan1(it), cy = ciclo(); if (!cy || isCardio(it)) return r;
+  const num = r.kg != null && +r.kg > 0 && it.unit !== "none";
+  if (cy.scarico) return { ...r, kg: num ? rKg(r.kg, .9) : r.kg, up: false, ready: false, ciclo: cy };
+  const st = S.state.ex[exKey(it)], ls = r.b.lastSets, min0 = tipoOf(it) === "uguali" ? it.min : (st && st.tgt ? st.tgt[0] - 1 : 0);
+  if (num && ls && ls.length && r.b.from !== "scheda" && +ls[0] < min0) { const k = rKg(r.kg, .95); return { ...r, kg: k < r.kg ? k : Math.max(0.5, r.kg - (+it.salto || stepFor(it))), up: false, ready: false, giu: true, ciclo: cy }; }
+  return { ...r, ciclo: cy }; }
+function plan1(it) { const r = plan0(it), ph = rientro(), on = onda(it);
   if (on) return on.w ? { ...r, kg: rKg(r.kg, on.pct), up: false, ready: false, onda: on } : { ...r, onda: on };
   if (!ph || it.unit === "none" || it.unit === "zavorra") return r;
   return { ...r, kg: rKg(r.kg, ph.pct), up: false, ready: false, rientro: ph }; }
@@ -693,10 +707,13 @@ function draftSets(it, d) {
   const pl = plan(x), ls = pl.b.lastSets, uq = tipoOf(x) === "uguali";
   const kg1 = x.unit === "none" ? null : td && td.kg1 != null ? +td.kg1 : pl.kg;
   const cl = r => x.r0 ? Math.min(x.max, Math.max(x.min, r)) : r; // onda: le ripetizioni proposte stanno nel range della settimana
-  const reps = uq ? Array.from({ length: x.sets }, (_, i) => ls && ls.length ? cl(ls[i] ?? ls[0]) : x.min) : null;
+  const cy = pl.ciclo, L = ls && ls.length ? ls.slice(0, x.sets).map(Number) : null; // ciclo: una ripetizione in più dell'ultima volta, dentro il range (in taratura una in meno, per lasciare margine)
+  const T = cy && L ? (pl.giu ? x.min : Math.min(x.max, Math.max(x.min, Math.min(...L) + (cy.scarico ? 0 : cy.i ? 1 : -1)))) : 0;
+  const reps = uq ? Array.from({ length: x.sets }, (_, i) => cy && L ? (pl.giu ? T : Math.min(x.max, Math.max(T, cy.scarico || !cy.i ? T : L[i] ?? T))) : L ? cl(ls[i] ?? ls[0]) : x.min) : null;
   return targetSets(x, { kg1, reps }).map(s => ({ kg: s.kg, reps: s.reps, done: false, ...(uq && !s.w && !s.dr ? {} : { t: [s.kg, s.reps] }), ...(s.w ? { w: 1 } : {}), ...(s.dr ? { dr: 1 } : {}) }));
 }
-const itOf = (it0, d) => { const o = d && d.sch && d.sch[it0.id], ph = rientro(), on = onda(it0), it = on ? { ...it0, min: on.min, max: on.max, r0: it0.min + "-" + it0.max, rest: Math.max(60, it0.rest + on.rec) } : it0; if (!o) return ph && ph.taglio && it.sets >= 3 ? { ...it, sets: it.sets - 1 } : it; const x = { ...it, ...o }; if (o.schema) x.sets = o.schema.tipo === "5x5" ? 5 : +o.schema.serie || it.sets; return x; };
+const itOf = (it0, d) => cicloIt(itOf0(it0, d));
+const itOf0 = (it0, d) => { const o = d && d.sch && d.sch[it0.id], ph = rientro(), on = onda(it0), it = on ? { ...it0, min: on.min, max: on.max, r0: it0.min + "-" + it0.max, rest: Math.max(60, it0.rest + on.rec) } : it0; if (!o) return ph && ph.taglio && it.sets >= 3 ? { ...it, sets: it.sets - 1 } : it; const x = { ...it, ...o }; if (o.schema) x.sets = o.schema.tipo === "5x5" ? 5 : +o.schema.serie || it.sets; return x; };
 function firstOpen(day, d) {
   const L = flowOrder(P[day].items);
   for (const it of L) { const i = d.sets[it.id].findIndex(s => !s.done); if (i >= 0) return { id: it.id, i }; }
@@ -1276,7 +1293,39 @@ function migraIpertrofia() {
 /* ritocco durata (04/12/2026): curl su panca inclinata a 2 serie, per chi aveva già le 3 */
 function migraIpertrofia2() { const t = S.training, C = t && Array.isArray(t.sedute) && t.sedute.find(x => x.nome === "Seduta C"); if (!C || t.ipertrofia2) return;
   const e = C.esercizi.find(x => x.nome === "Curl su panca inclinata (manubri)"); if (e && e.serie === 3) e.serie = 2; t.ipertrofia2 = true; persistDoc("training", t); }
-function applyAll() { try { migraCardio(); } catch (e) { console.warn("migrazione cardio", e); } try { migraIpertrofia(); migraIpertrofia2(); } catch (e) { console.warn("migrazione ipertrofia", e); } setTraining(S.training); syncPlan(); }
+/* scheda dal 4 gennaio 2027 (scelte Giovanni, 28/12/2026): una volta sola, dal giorno indicato, anche sulla scheda già salvata nel telefono. Cerca per nome: se non trova, salta.
+   Collo e avambracci a inizio seduta in A, collo in C; gambe e deltoidi laterali con più serie; addominali solo in B e C. L'onda finisce il 3/1 (APP.onde.al). */
+function migraGennaio27() {
+  const t = S.training; if (!t || !Array.isArray(t.sedute) || t.gennaio27 || localISO() < "2027-01-04") return;
+  const sd = n => t.sedute.find(x => x.nome === n), A = sd("Seduta A"), B = sd("Seduta B"), C = sd("Seduta C");
+  const ex = (s, n) => s && s.esercizi.find(e => e.nome === n), serie = (s, n, da, a) => { const e = ex(s, n); if (e && e.serie === da) e.serie = a; };
+  serie(A, "Leg Extension", 2, 3); serie(A, "Seated Leg Curl", 2, 3); serie(C, "Leg Press 45°", 3, 4);
+  serie(B, "Alzate laterali al cavo basso", 4, 5); serie(C, "Alzate laterali manubri su panca inclinata", 3, 4);
+  serie(B, "Addominali alla sbarra", 4, 3); serie(C, "Addominali alla sbarra", 4, 3);
+  if (A) A.esercizi = A.esercizi.filter(e => e.nome !== "Addominali alla sbarra");
+  serie(A, "Calf in piedi / alla pressa", 3, 4); serie(B, "Calf in piedi / alla pressa", 3, 4);
+  serie(B, "Curl bicipiti al macchinario", 2, 3); serie(C, "Lat Machine presa prona", 2, 3);
+  { const e = ex(A, "Leg Extension"); if (e) { e.note = "Con hack squat e leg press si completa: negli allenati fa crescere di più il retto femorale, la pressa il vasto laterale."; } }
+  for (const s of [A, B]) { const e = ex(s, "Calf in piedi / alla pressa"); if (e) e.tecnica = "Ginocchia tese, sempre. Pausa di 1-2 secondi in basso con il polpaccio allungato, salita completa, niente rimbalzo. Ultima serie, dalla settimana 3: finite le complete, aggiungi mezze ripetizioni nella parte bassa."; }
+  { const e = ex(C, "Alzate laterali manubri su panca inclinata"); if (e) e.note = ""; }
+  /* recuperi più lunghi: negli allenati 3 minuti battono 1 minuto (Schoenfeld 2016) */
+  const REC = { "Incline Chest Press convergente": 180, "Hack Squat": 180, "Romanian Deadlift": 180, "Pull-up (trazioni alla sbarra)": 180, "Panca inclinata manubri 30°": 180, "Leg Press 45°": 180,
+    "Low Row monolaterale": 120, "Lat Machine presa prona": 150, "Pulley presa stretta": 150, "Shoulder Press / Landmine Press": 150, "Hip Thrust": 150, "Leg Extension": 120, "Seated Leg Curl": 120 };
+  for (const s of [A, B, C]) if (s) for (const e of s.esercizi) if (REC[e.nome] > (e.recupero || 0)) e.recupero = REC[e.nome];
+  { const e = ex(B, "Alzate laterali al cavo basso"); if (e) e.tecnica = "Vita ferma, gambe larghe e poco piegate. In salita parte il braccio; in discesa, 2-3 secondi, la spalla lo accompagna verso il cavo."; }
+  const base = { kg: null, last: null, corpo_libero: false, warm: false, serie: 2 };
+  const piano = "Prime 2 settimane: spingi circa 3 su 10, il collo si muove fluido. In alternativa da fermo, 3 volte 10 secondi. Poi aumenta piano, mai a cedimento. Fermati con formicolio, vertigini o dolore.";
+  const collo = [
+    { ...base, corpo_libero: true, nome: "Estensioni del collo", min: 15, max: 20, recupero: 45, muscolo: "Collo", tecnica: "Seduto, asciugamano dietro la testa e capi davanti al viso. Parti con il mento un po' abbassato, tira piano in avanti e porta la testa indietro fino a guardare dritto, non oltre. Torna in 3 secondi resistendo.", note: "Alternale con le flessioni. " + piano },
+    { ...base, corpo_libero: true, nome: "Flessioni del collo", min: 15, max: 20, recupero: 45, muscolo: "Collo", tecnica: "Seduto, palmi sulla fronte. Parti guardando dritto, spingi piano con le mani e porta il mento verso il petto. Torna su in 3 secondi resistendo.", note: "Alternale con le estensioni. " + piano }];
+  const avam = [
+    { ...base, nome: "Curl dei polsi con manubri", min: 12, max: 20, recupero: 45, unit: "kg/manubrio", muscolo: "Avambracci", tecnica: "Avambracci appoggiati sulle cosce, palmi in su. Lascia scendere il polso, poi chiudilo verso l'alto. Si muove solo il polso.", note: "Alternalo con il curl inverso. Prima serie leggera.", demo: "Seated_Dumbbell_Palms-Up_Wrist_Curl" },
+    { ...base, nome: "Curl inverso con bilanciere EZ", min: 10, max: 15, recupero: 60, muscolo: "Avambracci", tecnica: "Palmi in giù, gomiti fermi ai fianchi, polsi dritti. Sali senza slancio, scendi in 3 secondi.", note: "Alternalo con il curl dei polsi. Prima serie leggera.", demo: "Reverse_Barbell_Curl" }];
+  const metti = (s, l) => { if (s) s.esercizi.unshift(...l.filter(n => !ex(s, n.nome)).map(n => ({ ...n }))); };
+  metti(A, [...collo, ...avam]); metti(C, collo);
+  t.gennaio27 = true; persistDoc("training", t);
+}
+function applyAll() { try { migraCardio(); } catch (e) { console.warn("migrazione cardio", e); } try { migraIpertrofia(); migraIpertrofia2(); } catch (e) { console.warn("migrazione ipertrofia", e); } try { migraGennaio27(); } catch (e) { console.warn("migrazione gennaio 2027", e); } setTraining(S.training); syncPlan(); }
 async function obClaude(kind, src) {
   const o = S.ob; o.busy = kind; o.err = null; render();
   try {
@@ -1455,7 +1504,7 @@ async function finish(meta) {
     const done = raw.map(s => ({ kg: kgOf(s), reps: +s.reps || 0, ...(s.dr ? { dr: 1 } : {}) }));
     if (!done.length) continue;
     const name = exName(it); items.push({ id: it.id, name, sets: done });
-    const on = onda(it); if (rientro() || (on && on.w)) continue; // onda settimane 2-4 e rientro: la seduta va nello storico, i carichi di riferimento restano quelli di prima
+    const on = onda(it), cy = ciclo(); if (rientro() || (on && on.w) || (cy && cy.scarico)) continue; // onda settimane 2-4 e rientro: la seduta va nello storico, i carichi di riferimento restano quelli di prima
     const wk = raw.filter(s => !s.dr), kgs = wk.map(kgOf).filter(x => x != null);
     const key = exKey(it), old = S.state.ex[key];
     if (tipoOf(X) !== "uguali" && !(d.sch && d.sch[it.id]) && name === it.name) { // schema della scheda: ricorda kg1, ripetizioni fatte e previste
@@ -1498,7 +1547,7 @@ function proposeUps(c, meta) {
   if (fat >= 10) return { g, list, why: "Fatica al limite: riproviamo lo stesso carico." };
   if (meta.dolore) return { g, list, why: "Hai segnalato dolore o capogiro: il carico resta com'è." };
   if (fatigueAlert()) return { g, list, why: "Ultime sedute molto dure: questa settimana il carico resta com'è." };
-  const two = g === "over65" || fat === 8;
+  const cy = ciclo(), two = g === "over65" || (fat === 8 && !(cy && cy.rir <= 1)); // nelle settimane dure del ciclo «ne avevo una» è previsto
   for (const x of closed) {
     if (two && !x.prev && !stalled(x.it.name, x.from)) continue; // serve una seconda seduta chiusa di fila
     list.push({ key: x.key, name: x.name, from: x.from, to: +(x.from + jumpFor(x.it, x.from, g)).toFixed(2), f: x.f, pick: true });
@@ -1740,8 +1789,8 @@ render();
   render();
 })();
 </script>
-<script src="exdb.js?v=202612041300"></script>
-<script src="ux.js?v=202612041300"></script>
-<script src="hub.js?v=202612041300"></script><script src="board.js?v=202612041300"></script><script src="timer.js?v=202612041300"></script><script src="nutri.js?v=202612041300"></script><script src="photos.js?v=202612041300"></script><script src="coachui.js?v=202612041300"></script><script src="settings.js?v=202612041300"></script><script src="aikey.js?v=202612041300"></script><script src="tour.js?v=202612041300"></script><script src="gesture.js?v=202612041300"></script><script src="ds.js?v=202612041300"></script><script src="v3.js?v=202612041300"></script><script src="quiz.js?v=202612041300"></script><script src="cibo-base.js?v=202612041300"></script><script src="alimenti.js?v=202612041300"></script><script src="giorni.js?v=202612041300"></script><script src="sec-oggi.js?v=202612041300"></script><script src="sec-palestra.js?v=202612041300"></script><script src="seduta.js?v=202612041300"></script><script src="piatti.js?v=202612041300"></script><script src="sec-cibo.js?v=202612041300"></script><script src="storico.js?v=202612041300"></script><script src="report.js?v=202612041300"></script><script src="sec-progressi.js?v=202612041300"></script>
+<script src="exdb.js?v=202612282345"></script>
+<script src="ux.js?v=202612282345"></script>
+<script src="hub.js?v=202612282345"></script><script src="board.js?v=202612282345"></script><script src="timer.js?v=202612282345"></script><script src="nutri.js?v=202612282345"></script><script src="photos.js?v=202612282345"></script><script src="coachui.js?v=202612282345"></script><script src="settings.js?v=202612282345"></script><script src="aikey.js?v=202612282345"></script><script src="tour.js?v=202612282345"></script><script src="gesture.js?v=202612282345"></script><script src="ds.js?v=202612282345"></script><script src="v3.js?v=202612282345"></script><script src="quiz.js?v=202612282345"></script><script src="cibo-base.js?v=202612282345"></script><script src="alimenti.js?v=202612282345"></script><script src="giorni.js?v=202612282345"></script><script src="sec-oggi.js?v=202612282345"></script><script src="sec-palestra.js?v=202612282345"></script><script src="seduta.js?v=202612282345"></script><script src="piatti.js?v=202612282345"></script><script src="sec-cibo.js?v=202612282345"></script><script src="storico.js?v=202612282345"></script><script src="report.js?v=202612282345"></script><script src="sec-progressi.js?v=202612282345"></script>
 
 </body></html>

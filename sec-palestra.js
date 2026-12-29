@@ -160,6 +160,9 @@
     ["Gatto e mucca", "8 volte, a quattro zampe", ["Inarca e arrotonda la schiena.", "Movimento lento."], "Cat_Stretch"],
     ["Piegamenti dell'anca a corpo libero", "10 volte, schiena dritta", ["Bacino indietro.", "Schiena dritta."]]];
   /* modifica 5 (28/10): posizioni con immagine vera di free-exercise-db (solo dove corrisponde alla posizione) e lato per lato */
+  /* 28/12: mobilità e stretching personali (APP.mobilita, APP.allunga in seed-abc.js), dal giorno indicato; senza, valgono gli elenchi generali */
+  const mio = k => { const m = window.APP && APP[k]; return m && localISO() >= m.dal ? m.passi : null; };
+  const din = () => mio("mobilita") || DIN, stat = () => mio("allunga") || STAT;
   const STAT = [
     { nome: "Dietro le cosce", how: "Seduto, una gamba tesa e l'altra piegata: porta il busto verso il piede", img: "Seated_Floor_Hamstring_Stretch", lato: "Gamba" },
     { nome: "Quadricipiti", how: "Sdraiato su un fianco, prendi il piede dietro con la mano", img: "On_Your_Side_Quad_Stretch", lato: "Gamba" },
@@ -169,7 +172,7 @@
     { nome: "Polpacci", how: "Mani al muro, gamba dietro tesa, tallone a terra", img: "Calf_Stretch_Hands_Against_Wall", lato: "Gamba" }];
   const CAMBIO = 5; // secondi tra un lato e l'altro (o tra una posizione e la successiva)
   const holdS = () => group() === "over65" ? 45 : 30; // fisioterapista: 30″ adulti e ragazzi, 45″ over 65; bambini niente allungamento statico
-  const stretchSteps = () => STAT.flatMap((r, pos) => (r.lato ? ["destra", "sinistra"] : [null]).map(side => ({ ...r, pos, side, secs: holdS() })));
+  const stretchSteps = () => stat().flatMap((r, pos) => (r.lato ? ["destra", "sinistra"] : [null]).map(side => ({ ...r, pos, side, secs: holdS() })));
   const stretchMin = () => { const L = stretchSteps(); return Math.max(1, Math.round((L.length * holdS() + (L.length - 1) * CAMBIO) / 60)); };
   const r05 = n => Math.round(n * 2) / 2;
   /* «Impostazioni allenamento» (settings.js, chiave v3_allenamento): {warm, mob, stretchDopo}; la chiave vecchia «stretch» (prima, dopo, both, no) si legge ancora */
@@ -180,8 +183,8 @@
     if (W.kind === "stretch") return stretchSteps();
     const g = group(), out = [];
     if (warmOn()) out.push({ nome: "Bici o camminata veloce", how: (kid() ? "5 minuti" : g === "over65" ? "10 minuti di cyclette o tapis roulant" : "5 minuti di cyclette o tapis roulant") + ", ritmo leggero: riesci a parlare", secs: g === "over65" ? 600 : 300, tips: ["Ritmo che ti permette di parlare.", "Deve scaldarti, non stancarti."], img: "Bicycling_Stationary" });
-    if (strPre()) (W.quick ? DIN.slice(0, 3) : DIN).forEach(r => out.push({ nome: r[0], how: r[1], tips: r[2], img: r[3] || null }));
-    const p = P[W.day], it = p && p.items.find(x => x.misura !== "cardio");
+    if (strPre()) (W.quick ? din().slice(0, 3) : din()).forEach(r => out.push({ nome: r[0], how: r[1], tips: r[2], img: r[3] || null }));
+    const p = P[W.day], it = p && (p.items.find(x => x.misura !== "cardio" && x.warm && x.kg) || p.items.find(x => x.misura !== "cardio")); // prima il primo esercizio pesante: collo e avambracci stanno a inizio seduta
     if (warmOn() && it && !kid() && it.unit !== "none" && !it.risc) { // con il riscaldamento automatico le serie leggere sono già in seduta
       const kg = planOf(it).kg;
       if (kg && kg >= 10) [[.4, 8], [.6, 5], [.8, 3]].forEach(([f, n]) => out.push({ nome: "Serie leggera di prova", how: nameOf(it) + ": " + kgTxt(r05(kg * f)) + " kg × " + n, it, tips: ["Movimento identico alla serie vera.", "Serve a provare il gesto, non a stancarti."] }));
@@ -228,7 +231,7 @@
     }, 1000);
   }
   function stretchPage() {
-    const L = steps(), i = Math.min(W.i, L.length - 1), st = L[i], nPos = STAT.length, R = 130, C = +(2 * Math.PI * R).toFixed(1);
+    const L = steps(), i = Math.min(W.i, L.length - 1), st = L[i], nPos = stat().length, R = 130, C = +(2 * Math.PI * R).toFixed(1);
     if (W.left == null) W.left = st.secs;
     const chg = W.chg != null, nx = L[i + 1], src = IMG + encodeURIComponent(st.img) + "/0.jpg";
     const sv = chg && nx && nx.pos === st.pos ? nx : st; // al cambio lato l'etichetta passa subito alla sinistra
@@ -241,8 +244,8 @@
     return `<div class="v3-palestra-wfull v3-pal-str"><div class="v3-palestra-wtop">${ui.back("Indietro")}<span class="v3-palestra-wc">Stretching · ${st.pos + 1} di ${nPos}</span></div>
       <div class="v3-bar" role="img" aria-label="Posizione ${st.pos + 1} di ${nPos}"><i style="width:${Math.round((st.pos + 1) / nPos * 100)}%"></i></div>
       <div><h1 class="v3-palestra-wn">${e(st.nome)}</h1><p class="v3-palestra-wh v3-pal-soft">Tira piano, mai dolore</p></div>
-      <div class="v3-pal-img"><img src="${e(src)}" alt="${e(st.how)}" onerror="this.parentNode.remove()"></div>${sides}
-      ${W.come ? ui.card(`<p class="v3-palestra-note">${e(st.how)}.</p><p class="v3-palestra-note">Respira lento, senza molleggiare.</p>` + ui.leo("Come si fa lo stretching: " + st.nome + "?")) : ""}
+      ${st.img ? `<div class="v3-pal-img"><img src="${e(src)}" alt="${e(st.how)}" onerror="this.parentNode.remove()"></div>` : ""}${sides}
+      ${W.come || !st.img ? ui.card(`<p class="v3-palestra-note">${e(st.how)}.</p><p class="v3-palestra-note">Respira lento, senza molleggiare.</p>` + ui.leo("Come si fa lo stretching: " + st.nome + "?")) : ""}
       <div class="v3-pal-ring${chg ? " chg" : ""}" role="timer" aria-label="${e(chg ? "Cambio" : mmss(W.left) + " su " + mmss(st.secs))}"><svg viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="${R}"/><circle id="v3-pal-arc" class="arc" cx="150" cy="150" r="${R}" stroke-dasharray="${C}" style="stroke-dashoffset:${off.toFixed(1)}"/></svg><div>${ringTxt}</div></div>
       <p class="cd-sr" id="v3-pal-live" aria-live="polite"></p>
       <div class="v3-palestra-acts">${primary(W.run ? "Metti in pausa" : "Riprendi", 'data-v3act="s-run"')}
@@ -299,7 +302,7 @@
     stopTick();
     if (W.kind === "stretch") { // salvato per la settimana (/3 volte)
       if (W.i >= steps().length - 1) { const t = localISO(), L = lsGet("stretch_days", []); if (!L.includes(t)) { L.push(t); lsSet("stretch_days", L.slice(-120)); } }
-      W = null; V3.back(); toast("Stretching fatto", { sub: STAT.length + " posizioni · circa " + stretchMin() + " minuti" }); return; }
+      W = null; V3.back(); toast("Stretching fatto", { sub: stat().length + " posizioni · circa " + stretchMin() + " minuti" }); return; }
     pendingStart = W.day; history.go(-stackSubs.length);
   }
 
@@ -321,7 +324,7 @@
     if (ts.state === "fatta") {
       const d0 = doneToday(), nd = ts.next && P[ts.next] ? ts.next : null;
       today = ui.section("Oggi", ui.row({ title: (P[d0.day] ? dname(d0.day) : tv("Seduta", "Allenamento")) + tv(" fatta", " fatto"), sub: [minOf(d0) ? minOf(d0) + " minuti" : null, d0.fatica != null ? "fatica: " + fatWord(d0.fatica).toLowerCase() : null].filter(Boolean).join(" · ") || "Salvata nei tuoi progressi", act: "storico-oggi" }) + // 29/10: → Progressi › Il mio storico, giorno di oggi
-        (strPost() ? ui.row({ title: "Stretching finale", sub: stretchDone() ? "Fatto oggi ✓" : pl(STAT.length, "posizione", "posizioni") + ", circa " + stretchMin() + " minuti", act: "stretch", apri: stretchDone() ? "Rifai" : "Inizia" }) : "") +
+        (strPost() ? ui.row({ title: "Stretching finale", sub: stretchDone() ? "Fatto oggi ✓" : pl(stat().length, "posizione", "posizioni") + ", circa " + stretchMin() + " minuti", act: "stretch", apri: stretchDone() ? "Rifai" : "Inizia" }) : "") +
         (nd ? ui.row({ title: tv("Prossima seduta: ", "Prossimo allenamento: ") + dname(nd), sub: nextWhen(nd), act: "apri-seduta", arg: nd }) : "") + ageRow());
     } else {
       const k = ts.day;
@@ -343,13 +346,15 @@
       { label: "Serie fatte", value: String(sets) },
       { label: "Tempo", value: mins ? ui.nf(mins, 0) : "–", unit: mins ? "minuti" : null },
       t4, ...wkTiles()] });
-    return ui.header("Palestra") + today + scheda + box + ui.end(sapText(), { leoQ: leoQ() });
+    return ui.header("Palestra") + today + cicloBox() + scheda + box + ui.end(sapText(), { leoQ: leoQ() });
   }
+  const cicloTxt = c => c.scarico ? "Metà delle serie, carichi al 90%. Lascia 4 ripetizioni di margine." : `Lascia ${c.rir} ${c.rir === 1 ? "ripetizione" : "ripetizioni"} di margine${c.calo ? ", con un calo finale negli isolamenti" : ""}.`;
+  const cicloBox = () => { const c = !kid() && ciclo(); return c ? ui.section("Questa settimana", ui.card(`<p class="v3-rt" style="margin:0">${e(`Settimana ${c.i + 1} di ${c.n} · ${c.nome}`)}</p><p class="v3-palestra-note">${e(cicloTxt(c))}</p>`)) : ""; };
   function seduta() {
     const k = selDay, p = P[k]; if (!p) { sub = null; return home(); }
     const g = group(), dn = doneWeek(k);
-    const list = flowOrder(p.items).map((it, j) => { const x = planOf(it), kg = it.unit === "none" || g === "bambino" ? null : x.kg; // M11: niente chili al bambino
-      const det = isC(it) ? "Cardio · " + cardTxt(it) : tipoOf(it) !== "uguali" ? SCH[tipoOf(it)][0] + " · " + it.sets + " serie" + (kg != null ? " · da " + kgTxt(kg) + " kg" : "") : it.sets + " × " + (it.min === it.max ? it.min : it.min + "–" + it.max) + (kg != null ? " · " + kgTxt(kg) + " kg" : it.unit === "none" ? " · corpo libero" : "");
+    const list = flowOrder(p.items).map((it0, j) => { const it = isC(it0) ? it0 : itOf(it0, null), x = planOf(it), kg = it.unit === "none" || g === "bambino" ? null : x.kg; // M11: niente chili al bambino
+      const det = isC(it) ? "Cardio · " + cardTxt(it) : tipoOf(it) !== "uguali" ? SCH[tipoOf(it)][0] + " · " + it.sets + " serie" + (kg != null ? " · da " + kgTxt(kg) + " kg" : "") : it.sets + " × " + (it.min === it.max ? it.min : it.min + "–" + it.max) + (it.schema && it.schema.calo ? " + calo" : "") + (kg != null ? " · " + kgTxt(kg) + " kg" : it.unit === "none" ? " · corpo libero" : "");
       const nw = !isC(it) && x.up && g !== "bambino", up = nw ? `<span class="v3-palestra-up">Nuovo carico · +${kgTxt(+(x.kg - (x.b.kg || 0)).toFixed(2))} kg</span>` : "";
       return `<div class="v3-palestra-ex${nw ? " nw" : ""}">${thumb(it, String(j + 1))}<span class="v3-rx"><span class="v3-rt" style="display:block">${e(nameOf(it))}</span><span class="v3-rs" style="display:block">${e(det)}</span>${up}</span></div>`; }).join("");
     const label = activeDay() === k ? tv("Riprendi la seduta", "Riprendi l'allenamento") : tv("Inizia la seduta", "Inizia l'allenamento");
@@ -360,12 +365,12 @@
       ...cardiOf(p).filter(it => cardioWhen(it) === "prima").map(it => row3("Prima", nameOf(it), cardTxt(it))),
       pe.length ? row3(tv("Pesi", "Esercizi"), pl(pe.length, "esercizio", "esercizi"), "Circa " + pm + " minuti", "pesi") : "",
       ...cardiOf(p).filter(it => cardioWhen(it) === "dopo").map(it => row3("Dopo", nameOf(it), cardTxt(it))),
-      sm ? row3("Dopo", "Stretching", pl(STAT.length, "posizione", "posizioni") + ", " + sm + " minuti") : ""].join("");
+      sm ? row3("Dopo", "Stretching", pl(stat().length, "posizione", "posizioni") + ", " + sm + " minuti") : ""].join("");
     const tot = wm + minsOf(p) + sm;
     return ui.back() + `<div><h1 class="v3-t1">${e(dname(k))}</h1><p class="v3-sub">${e(dn ? tv("Fatta", "Fatto") + " questa settimana ✓" : "Circa " + tot + " minuti in tutto")}</p></div>` +
       `<div class="v3-palestra-list v3-pal-3t" style="gap:8px">${tre}</div>` +
       ui.limeBox({ title: "La tua settimana", tiles: wkTiles() }) + primary(label, `data-v3act="inizia" data-v3arg="${e(k)}"`) +
-      ui.section("Esercizi", `<div class="v3-palestra-list">${list}</div>`) +
+      cicloBox() + ui.section("Esercizi", `<div class="v3-palestra-list">${list}</div>`) +
       ui.end(sapText(), { leoQ: leoQ() });
   }
   function settimana() {
@@ -389,8 +394,8 @@
   function routine() {
     const r = L => L.map(x => ui.row({ title: x[0], sub: x[1] })).join("");
     return ui.back() + `<div><h1 class="v3-t1">Riscaldamento e stretching</h1><p class="v3-sub">Prima movimenti, dopo allungamenti</p></div>` +
-      ui.section("Prima: movimenti per scaldarti", r(DIN)) + (kid() ? ui.section("Dopo", ui.row({ title: "Niente allungamenti da fermo", sub: "Alla tua età bastano i giochi di movimento" })) :
-        ui.section("Dopo: allungamenti da fermo", r(STAT.map(x => [x.nome, x.how + (x.lato ? ", " + holdS() + " secondi per lato" : ", " + holdS() + " secondi")])) + primary("Fai lo stretching adesso", 'data-v3act="stretch"'))) +
+      ui.section("Prima: movimenti per scaldarti", r(din())) + (kid() ? ui.section("Dopo", ui.row({ title: "Niente allungamenti da fermo", sub: "Alla tua età bastano i giochi di movimento" })) :
+        ui.section("Dopo: allungamenti da fermo", r(stat().map(x => [x.nome, x.how + (x.lato ? ", " + holdS() + " secondi per lato" : ", " + holdS() + " secondi")])) + primary("Fai lo stretching adesso", 'data-v3act="stretch"'))) +
       ui.end("Gli allungamenti tenuti fermi a lungo tolgono un po' di forza: meglio farli dopo i pesi.", { leoQ: "Che differenza c'è tra stretching dinamico e statico?" });
   }
 

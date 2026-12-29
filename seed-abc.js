@@ -2,5 +2,25 @@ window.APP = {"ns":"abc:","title":"Askesis","defaultName":"Giovanni","welcomeSub
 /* rientro una tantum dopo lo stop (28/10 – 11/11/2026): poi si torna al 100% da solo */
 window.APP.rientro = [{ dal: "2026-11-09", al: "2026-11-15", pct: 0.7, taglio: true }, { dal: "2026-11-16", al: "2026-11-22", pct: 0.9, taglio: false }];
 /* onde inverse per l'ipertrofia (scelta Giovanni 04/12/2026): cicli di 4 settimane dal 7/12, solo multiarticolari. [min, max, % del carico pesante, secondi di recupero in più/meno] */
-window.APP.onde = { dal: "2026-12-07", sett: [[6, 8, 1], [8, 10, 0.93], [10, 12, 0.86, -30], [12, 15, 0.8, -30]],
+window.APP.onde = { dal: "2026-12-07", al: "2027-01-03", sett: [[6, 8, 1], [8, 10, 0.93], [10, 12, 0.86, -30], [12, 15, 0.8, -30]],
   es: ["Incline Chest Press convergente", "Hack Squat", "Romanian Deadlift", "Low Row monolaterale", "Panca inclinata manubri 30°", "Leg Press 45°", "Shoulder Press / Landmine Press", "Lat Machine presa prona", "Pulley presa stretta"] };
+/* riscaldamento e stretching di Giovanni (28/12/2026), letti da sec-palestra.js: prima dei pesi si scalda in movimento, gli allungamenti da fermo vanno a fine seduta */
+window.APP.mobilita = { dal: "2027-01-04", passi: [
+  ["Rotazioni delle braccia", "10 avanti e 10 indietro", ["Braccia tese, cerchi ampi.", "Spalle basse."], "Arm_Circles"],
+  ["Inclinazioni laterali", "8 per lato, un braccio sopra la testa", ["Piegati di lato e torna, senza fermarti.", "Bacino fermo."], "Standing_Lateral_Stretch"],
+  ["Slanci delle gambe", "10 per gamba", ["Tieniti a un appoggio.", "Slancio morbido, senza strappi."], "Front_Leg_Raises"],
+  ["Squat a corpo libero", "10 volte", ["Scendi quanto riesci con i talloni a terra.", "Schiena dritta."], "Bodyweight_Squat"],
+  ["Braccia unite sopra la testa", "Tieni 15 secondi", ["Intreccia le dita e spingi i palmi verso l'alto.", "Costole basse."]],
+  ["Mani unite dietro la schiena", "Tieni 15 secondi", ["Braccia tese, apri il petto.", "Spalle basse."]]] };
+window.APP.allunga = { dal: "2027-01-04", passi: [
+  { nome: "Punta dei piedi", how: "In piedi, gambe quasi tese: scendi con le mani verso le punte e resta fermo", img: null, lato: null },
+  { nome: "Una gamba per volta", how: "In piedi, tieniti a un appoggio e porta il tallone al gluteo con la mano", img: null, lato: "Gamba" },
+  { nome: "Seduto, mano al piede", how: "Seduto, una gamba tesa e l'altra piegata contro la coscia: prendi il piede e tiralo verso di te", img: "Seated_Floor_Hamstring_Stretch", lato: "Gamba" },
+  { nome: "Farfalla", how: "Seduto, piante dei piedi unite: lascia scendere le ginocchia verso terra", img: null, lato: null },
+  { nome: "Mani ai gomiti sopra la testa", how: "Braccia sopra la testa, ogni mano tiene il gomito opposto: tira piano indietro", img: null, lato: null },
+  { nome: "Braccio di lato, testa opposta", how: "Allunga un braccio verso il basso e inclina la testa dal lato opposto", img: null, lato: "Braccio" }] };
+/* ciclo di ipertrofia di 6 settimane (28/12/2026), poi riparte: rir = ripetizioni di margine, calo = serie con meno peso alla fine, scarico = metà serie e carichi al 90% */
+window.APP.ciclo = { dal: "2027-01-04", sett: [
+  { nome: "Taratura", rir: 3 }, { nome: "Costruzione", rir: 2 }, { nome: "Costruzione", rir: 2, calo: true },
+  { nome: "Intensità", rir: 1, iso: 0, calo: true }, { nome: "Picco", rir: 1, iso: 0, calo: true }, { nome: "Scarico", rir: 4, scarico: true }],
+  calo: ["Peck Deck", "Leg Extension", "Curl bicipiti al macchinario", "Alzate laterali manubri su panca inclinata"] };

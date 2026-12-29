@@ -80,6 +80,10 @@
     } else if (!up) why = `Prima volta: scegli un carico con cui fai ${it.min === it.max ? it.min : it.min + "–" + it.max} ${tmp ? "secondi" : "ripetizioni"} pulite.`;
     if (pl.rientro && !k) why = `Settimana di rientro: <b>${fmt(pl.kg)} kg</b>, il ${Math.round(pl.rientro.pct * 100)}% del solito. Lascia 3 ripetizioni di margine, niente cedimento.`;
     if (pl.onda && !k) why = pl.onda.w ? `Settimana ${pl.onda.w + 1} di ${pl.onda.n}: <b>${X.min}–${X.max} ripetizioni con ${fmt(pl.kg)} kg</b>, il ${Math.round(pl.onda.pct * 100)}% del carico pesante. Arriva a 1–2 ripetizioni dal cedimento.` : `Settimana 1 di ${pl.onda.n}, la pesante: <b>${X.min}–${X.max} ripetizioni</b>${b.kg != null ? ` con ${fmt(b.kg)} kg` : ""}. Se le chiudi tutte a ${X.max}, alza il carico.`;
+    if (pl.ciclo && !k && !tmp) { const c = pl.ciclo, m = cicloRir(it, c), marg = !m ? "Fino al cedimento tecnico, senza sporcare il movimento." : `Lascia ${m} ${m === 1 ? "ripetizione" : "ripetizioni"} di margine.`, tg = work.map(x => (none ? "" : fmt(x.kg) + " kg × ") + (x.reps ?? "–"));
+      const ult = b.lastSets && b.lastSets.length ? ` L'ultima volta ${kgTxt}${b.lastSets.join(", ")}.` : "", noto = none || s.kg != null;
+      why = `Settimana ${c.i + 1} di ${c.n}, ${esc(c.nome.toLowerCase())}. ` + (c.scarico ? `Meno serie e carico leggero: <b>${tg[Math.max(0, wi)] || tg[0]}</b>. ${marg}` : !noto ? `Scegli un carico con cui fai ${it.min}–${it.max} ripetizioni. ${marg}`
+        : `Oggi: <b>${tg[Math.max(0, wi)] || tg[0]}</b>. ${tipoOf(X) !== "uguali" ? esc(SCH[tipoOf(X)][0]) + ". " : ""}${marg}${X.schema && X.schema.calo ? " Dopo l'ultima serie cala il peso e continua." : ""}${pl.giu ? " Carico sceso: l'ultima volta eri sotto il minimo." : ""}${ult}`); }
     if (it.warm && !X.risc && i === 0 && !s.done && !k && !tmp) why += `${why ? " " : ""}Prima fai 1 serie leggera: metà del carico, 6–8 ripetizioni.`;
     if (sub) why += `${why ? " " : ""}Al posto di ${esc(short(it.name))}.`;
 
